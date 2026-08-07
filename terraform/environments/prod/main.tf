@@ -1,0 +1,130 @@
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+
+  backend "s3" {
+    bucket         = "masach-terraform-state"
+    key            = "prod/terraform.tfstate"
+    region         = "us-east-1"
+    dynamodb_table = "masach-terraform-locks"
+    encrypt        = true
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+
+  default_tags {
+    tags = {
+      Project     = "masach-platform"
+      Environment = var.environment
+      ManagedBy   = "Terraform"
+      Owner       = "Masach-OPS"
+      Milestone   = "1-AWS-Landing-Zone"
+    }
+  }
+}
+
+# ─────────────────────────────────────────────
+# Milestone 1: AWS Production Landing Zone
+# ─────────────────────────────────────────────
+
+# VPC Module
+module "vpc" {
+  source = "../../modules/vpc"
+
+  project         = var.project
+  environment     = var.environment
+  vpc_cidr        = var.vpc_cidr
+  azs             = var.availability_zones
+  public_subnets  = var.public_subnet_cidrs
+  private_subnets = var.private_subnet_cidrs
+}
+
+# Security Groups Module
+module "security" {
+  source = "../../modules/security"
+
+  project     = var.project
+  environment = var.environment
+  vpc_id      = module.vpc.vpc_id
+  vpc_cidr    = var.vpc_cidr
+}
+
+# IAM Module
+module "iam" {
+  source = "../../modules/iam"
+
+  project     = var.project
+  environment = var.environment
+}
+
+# ALB Module
+module "alb" {
+  source = "../../modules/alb"
+
+  project            = var.project
+  environment        = var.environment
+  vpc_id             = module.vpc.vpc_id
+  public_subnet_ids  = module.vpc.public_subnet_ids
+  alb_sg_id          = module.security.alb_sg_id
+  certificate_arn    = var.acm_certificate_arn
+}
+
+# EC2 / ASG Module
+module "ec2" {
+  source = "../../modules/ec2"
+
+  project              = var.project
+  environment          = var.environment
+  vpc_id               = module.vpc.vpc_id
+  private_subnet_ids   = module.vpc.private_subnet_ids
+  web_sg_id            = module.security.web_sg_id
+  instance_profile_arn = module.iam.instance_profile_arn
+  target_group_arn     = module.alb.target_group_arn
+  instance_type        = var.instance_type
+  min_size             = var.asg_min_size
+  max_size             = var.asg_max_size
+  desired_capacity     = var.asg_desired_capacity
+  ami_id               = var.ami_id
+}
+
+# RDS Module
+module "rds" {
+  source = "../../modules/rds"
+
+  project            = var.project
+  environment        = var.environment
+  vpc_id             = module.vpc.vpc_id
+  private_subnet_ids = module.vpc.private_subnet_ids
+  db_sg_id           = module.security.db_sg_id
+  db_name            = var.db_name
+  db_username        = var.db_username
+  db_password        = var.db_password
+  instance_class     = var.db_instance_class
+  engine_version     = var.db_engine_version
+  multi_az           = var.db_multi_az
+  backup_retention   = var.db_backup_retention_days
+}
+
+# S3 Module (for static assets + backups)
+module "s3" {
+  source = "../../modules/s3"
+
+  project     = var.project
+  environment = var.environment
+}
+
+# ECR Module (for container images)
+module "ecr" {
+  source = "../../modules/ecr"
+
+  project     = var.project
+  environment = var.environment
+}

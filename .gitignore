@@ -1,0 +1,51 @@
+# .gitignore — Masach Platform
+
+# ─── Terraform ──────────────────────────────
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+*.tfplan
+tfplan
+.terraform.tfvars
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# ─── Sensitive Variables ─────────────────────
+*.tfvars
+!example.tfvars
+
+# ─── Ansible ─────────────────────────────────
+*.retry
+ansible/group_vars/all/vault.yml
+
+# ─── SSH Keys ────────────────────────────────
+*.pem
+*.key
+id_rsa
+id_rsa.pub
+id_ed25519
+
+# ─── Secrets ─────────────────────────────────
+.env
+.env.*
+secrets/
+**/secrets.yaml
+**/secrets.yml
+
+# ─── OS ──────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── IDE ─────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ─── Logs ────────────────────────────────────
+*.log
+logs/

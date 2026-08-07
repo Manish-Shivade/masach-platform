@@ -1,0 +1,60 @@
+output "vpc_id" {
+  description = "VPC ID"
+  value       = module.vpc.vpc_id
+}
+
+output "public_subnet_ids" {
+  description = "Public subnet IDs"
+  value       = module.vpc.public_subnet_ids
+}
+
+output "private_subnet_ids" {
+  description = "Private subnet IDs"
+  value       = module.vpc.private_subnet_ids
+}
+
+output "alb_dns_name" {
+  description = "DNS name of the Application Load Balancer"
+  value       = module.alb.alb_dns_name
+}
+
+output "alb_zone_id" {
+  description = "Zone ID of the Application Load Balancer"
+  value       = module.alb.alb_zone_id
+}
+
+output "rds_endpoint" {
+  description = "RDS instance endpoint"
+  value       = module.rds.db_endpoint
+  sensitive   = true
+}
+
+output "rds_port" {
+  description = "RDS instance port"
+  value       = module.rds.db_port
+}
+
+output "ecr_repository_url" {
+  description = "ECR repository URL"
+  value       = module.ecr.repository_url
+}
+
+output "s3_assets_bucket" {
+  description = "S3 bucket for static assets"
+  value       = module.s3.assets_bucket_name
+}
+
+output "s3_backup_bucket" {
+  description = "S3 bucket for backups"
+  value       = module.s3.backup_bucket_name
+}
+
+output "asg_name" {
+  description = "Auto Scaling Group name"
+  value       = module.ec2.asg_name
+}
+
+output "instance_profile_name" {
+  description = "EC2 instance profile name"
+  value       = module.iam.instance_profile_name
+}
