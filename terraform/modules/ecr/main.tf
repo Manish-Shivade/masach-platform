@@ -50,8 +50,8 @@ resource "aws_ecr_repository_policy" "app" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Sid    = "AllowAccountAccess"
-      Effect = "Allow"
+      Sid       = "AllowAccountAccess"
+      Effect    = "Allow"
       Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
       Action = [
         "ecr:GetDownloadUrlForLayer",
