@@ -228,8 +228,8 @@ resource "aws_iam_role" "vpc_flow_log" {
 }
 
 resource "aws_iam_role_policy" "vpc_flow_log" {
-  name   = "${var.project}-${var.environment}-vpc-flow-log-policy"
-  role   = aws_iam_role.vpc_flow_log.id
+  name = "${var.project}-${var.environment}-vpc-flow-log-policy"
+  role = aws_iam_role.vpc_flow_log.id
 
   policy = jsonencode({
     Version = "2012-10-17"

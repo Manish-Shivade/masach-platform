@@ -49,10 +49,10 @@ resource "aws_db_instance" "primary" {
   storage_type          = "gp3"
   storage_encrypted     = true
 
-  multi_az               = var.multi_az
-  publicly_accessible    = false
-  deletion_protection    = true
-  skip_final_snapshot    = false
+  multi_az                  = var.multi_az
+  publicly_accessible       = false
+  deletion_protection       = true
+  skip_final_snapshot       = false
   final_snapshot_identifier = "${var.project}-${var.environment}-mysql-final-snapshot"
 
   backup_retention_period = var.backup_retention
