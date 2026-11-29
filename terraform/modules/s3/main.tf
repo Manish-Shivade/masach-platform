@@ -4,6 +4,8 @@
 
 # Static Assets Bucket
 resource "aws_s3_bucket" "assets" {
+  #checkov:skip=CKV2_AWS_62:Nothing consumes events from this bucket yet
+  #checkov:skip=CKV_AWS_144:Assets can be rebuilt from source, replication not worth the cost
   bucket        = "${var.project}-${var.environment}-assets"
   force_destroy = false
   tags          = { Name = "${var.project}-${var.environment}-assets", Purpose = "static-assets" }
@@ -18,9 +20,18 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "assets" {
   bucket = aws_s3_bucket.assets.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = var.kms_key_arn
     }
+    # Cuts KMS request costs a lot on busy buckets.
+    bucket_key_enabled = true
   }
+}
+
+resource "aws_s3_bucket_logging" "assets" {
+  bucket        = aws_s3_bucket.assets.id
+  target_bucket = aws_s3_bucket.access_logs.id
+  target_prefix = "assets/"
 }
 
 resource "aws_s3_bucket_public_access_block" "assets" {
@@ -31,8 +42,130 @@ resource "aws_s3_bucket_public_access_block" "assets" {
   restrict_public_buckets = true
 }
 
+resource "aws_s3_bucket_lifecycle_configuration" "assets" {
+  bucket = aws_s3_bucket.assets.id
+
+  rule {
+    id     = "assets-housekeeping"
+    status = "Enabled"
+    filter { prefix = "" }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+
+    # Old versions pile up quietly. Keep 90 days of history, then drop them.
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+  }
+}
+
+# Access logs for the buckets above. S3 log delivery can't write to a
+# KMS-encrypted bucket, so this one uses SSE-S3 on purpose.
+resource "aws_s3_bucket" "access_logs" {
+  #checkov:skip=CKV_AWS_18:This is the log destination, it can't log to itself
+  #checkov:skip=CKV_AWS_145:S3 server access logs can't be delivered to a KMS bucket
+  #checkov:skip=CKV_AWS_144:Logs aren't worth the cost of cross-region replication
+  #checkov:skip=CKV2_AWS_62:No event consumers for log objects
+  bucket        = "${var.project}-${var.environment}-access-logs"
+  force_destroy = false
+  tags          = { Name = "${var.project}-${var.environment}-access-logs", Purpose = "s3-access-logs" }
+}
+
+resource "aws_s3_bucket_versioning" "access_logs" {
+  bucket = aws_s3_bucket.access_logs.id
+  versioning_configuration { status = "Enabled" }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
+  bucket = aws_s3_bucket.access_logs.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "access_logs" {
+  bucket                  = aws_s3_bucket.access_logs.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
+  bucket = aws_s3_bucket.access_logs.id
+
+  rule {
+    id     = "expire-logs"
+    status = "Enabled"
+    filter { prefix = "" }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+
+    expiration {
+      days = 90
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+  }
+}
+
+# Log delivery needs permission to write into the log bucket.
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "access_logs" {
+  statement {
+    sid       = "S3LogDelivery"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.access_logs.arn}/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["logging.s3.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+
+  statement {
+    sid       = "DenyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [aws_s3_bucket.access_logs.arn, "${aws_s3_bucket.access_logs.arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "access_logs" {
+  bucket = aws_s3_bucket.access_logs.id
+  policy = data.aws_iam_policy_document.access_logs.json
+}
+
 # Backup Bucket (cross-region replication target)
 resource "aws_s3_bucket" "backup" {
+  #checkov:skip=CKV2_AWS_62:Nothing consumes events from this bucket yet
+  #checkov:skip=CKV_AWS_144:Cross-region replication comes with the Backup & DR milestone
   bucket        = "${var.project}-${var.environment}-backups"
   force_destroy = false
   tags          = { Name = "${var.project}-${var.environment}-backups", Purpose = "backups" }
@@ -47,9 +180,18 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "backup" {
   bucket = aws_s3_bucket.backup.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = var.kms_key_arn
     }
+    # Cuts KMS request costs a lot on busy buckets.
+    bucket_key_enabled = true
   }
+}
+
+resource "aws_s3_bucket_logging" "backup" {
+  bucket        = aws_s3_bucket.backup.id
+  target_bucket = aws_s3_bucket.access_logs.id
+  target_prefix = "backup/"
 }
 
 resource "aws_s3_bucket_public_access_block" "backup" {
@@ -67,6 +209,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "backup" {
     id     = "backup-lifecycle"
     status = "Enabled"
     filter { prefix = "" }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
 
     transition {
       days          = 30
