@@ -113,12 +113,22 @@ module "rds" {
   backup_retention   = var.db_backup_retention_days
 }
 
+# KMS key for S3 data (more keys for RDS, logs etc. follow the same pattern)
+module "kms_s3" {
+  source = "../../modules/kms"
+
+  project     = var.project
+  environment = var.environment
+  purpose     = "s3"
+}
+
 # S3 Module (for static assets + backups)
 module "s3" {
   source = "../../modules/s3"
 
   project     = var.project
   environment = var.environment
+  kms_key_arn = module.kms_s3.key_arn
 }
 
 # ECR Module (for container images)
