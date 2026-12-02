@@ -35,16 +35,27 @@ provider "aws" {
 # Milestone 1: AWS Production Landing Zone
 # ─────────────────────────────────────────────
 
+# KMS key for CloudWatch Logs (VPC Flow Logs)
+module "kms_logs" {
+  source = "../../modules/kms"
+
+  project            = var.project
+  environment        = var.environment
+  purpose            = "logs"
+  service_principals = ["logs.${var.aws_region}.amazonaws.com"]
+}
+
 # VPC Module
 module "vpc" {
   source = "../../modules/vpc"
 
-  project         = var.project
-  environment     = var.environment
-  vpc_cidr        = var.vpc_cidr
-  azs             = var.availability_zones
-  public_subnets  = var.public_subnet_cidrs
-  private_subnets = var.private_subnet_cidrs
+  project               = var.project
+  environment           = var.environment
+  vpc_cidr              = var.vpc_cidr
+  azs                   = var.availability_zones
+  public_subnets        = var.public_subnet_cidrs
+  private_subnets       = var.private_subnet_cidrs
+  flow_logs_kms_key_arn = module.kms_logs.key_arn
 }
 
 # Security Groups Module
@@ -113,7 +124,7 @@ module "rds" {
   backup_retention   = var.db_backup_retention_days
 }
 
-# KMS key for S3 data (more keys for RDS, logs etc. follow the same pattern)
+# KMS key for S3 data (more keys for RDS etc. follow the same pattern)
 module "kms_s3" {
   source = "../../modules/kms"
 
