@@ -12,6 +12,15 @@ resource "aws_vpc" "main" {
   }
 }
 
+# Restrict the VPC default security group so no resource accidentally inherits open rules.
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "${var.project}-${var.environment}-default-sg"
+  }
+}
+
 # ─── Internet Gateway ───────────────────────
 resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
@@ -22,13 +31,15 @@ resource "aws_internet_gateway" "main" {
 }
 
 # ─── Public Subnets ─────────────────────────
+# Public subnets only host the ALB and NAT Gateways (which use EIPs), so
+# instances launched here should never receive public IPs by default.
 resource "aws_subnet" "public" {
   count = length(var.public_subnets)
 
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.public_subnets[count.index]
   availability_zone       = var.azs[count.index]
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
 
   tags = {
     Name = "${var.project}-${var.environment}-public-${var.azs[count.index]}"
@@ -119,8 +130,18 @@ resource "aws_route_table_association" "private" {
 
 # ─── Network ACLs ───────────────────────────
 resource "aws_network_acl" "public" {
+  #checkov:skip=CKV_AWS_231:Ephemeral return port range (1024-65535) is required by stateless NACLs; RDP (3389) is explicitly denied above
   vpc_id     = aws_vpc.main.id
   subnet_ids = aws_subnet.public[*].id
+
+  ingress {
+    rule_no    = 50
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 3389
+    to_port    = 3389
+  }
 
   ingress {
     rule_no    = 100
@@ -164,8 +185,18 @@ resource "aws_network_acl" "public" {
 }
 
 resource "aws_network_acl" "private" {
+  #checkov:skip=CKV_AWS_231:Ephemeral return port range (1024-65535) is required by stateless NACLs; RDP (3389) is explicitly denied above
   vpc_id     = aws_vpc.main.id
   subnet_ids = aws_subnet.private[*].id
+
+  ingress {
+    rule_no    = 50
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 3389
+    to_port    = 3389
+  }
 
   ingress {
     rule_no    = 100
@@ -202,7 +233,12 @@ resource "aws_network_acl" "private" {
 # ─── VPC Flow Logs ───────────────────────────
 resource "aws_cloudwatch_log_group" "vpc_flow_logs" {
   name              = "/aws/vpc/${var.project}-${var.environment}"
-  retention_in_days = 30
+  retention_in_days = 365
+  kms_key_id        = var.flow_logs_kms_key_arn
+
+  tags = {
+    Name = "${var.project}-${var.environment}-vpc-flow-logs"
+  }
 }
 
 resource "aws_flow_log" "main" {
@@ -234,9 +270,17 @@ resource "aws_iam_role_policy" "vpc_flow_log" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogGroups", "logs:DescribeLogStreams"]
-      Effect   = "Allow"
-      Resource = "*"
+      Action = [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "logs:DescribeLogGroups",
+        "logs:DescribeLogStreams"
+      ]
+      Effect = "Allow"
+      Resource = [
+        aws_cloudwatch_log_group.vpc_flow_logs.arn,
+        "${aws_cloudwatch_log_group.vpc_flow_logs.arn}:*"
+      ]
     }]
   })
 }
