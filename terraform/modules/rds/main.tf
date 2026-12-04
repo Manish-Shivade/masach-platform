@@ -25,6 +25,10 @@ resource "aws_db_parameter_group" "main" {
     name  = "log_output"
     value = "FILE"
   }
+  parameter {
+    name  = "require_secure_transport"
+    value = "1"
+  }
 
   tags = { Name = "${var.project}-${var.environment}-db-params" }
 }
@@ -48,12 +52,15 @@ resource "aws_db_instance" "primary" {
   max_allocated_storage = 500
   storage_type          = "gp3"
   storage_encrypted     = true
+  kms_key_id            = var.kms_key_arn
 
-  multi_az                  = var.multi_az
-  publicly_accessible       = false
-  deletion_protection       = true
-  skip_final_snapshot       = false
-  final_snapshot_identifier = "${var.project}-${var.environment}-mysql-final-snapshot"
+  multi_az                            = var.multi_az
+  publicly_accessible                 = false
+  deletion_protection                 = true
+  copy_tags_to_snapshot               = true
+  iam_database_authentication_enabled = true
+  skip_final_snapshot                 = false
+  final_snapshot_identifier           = "${var.project}-${var.environment}-mysql-final-snapshot"
 
   backup_retention_period = var.backup_retention
   backup_window           = "03:00-04:00"
@@ -65,6 +72,7 @@ resource "aws_db_instance" "primary" {
 
   performance_insights_enabled          = true
   performance_insights_retention_period = 7
+  performance_insights_kms_key_id       = var.kms_key_arn
 
   auto_minor_version_upgrade = true
 
@@ -73,6 +81,8 @@ resource "aws_db_instance" "primary" {
 
 # Read Replica
 resource "aws_db_instance" "replica" {
+  #checkov:skip=CKV_AWS_133:Automated backups are managed on the Multi-AZ primary instance
+  #checkov:skip=CKV_AWS_157:Read replica runs single-AZ; high availability is provided by the Multi-AZ primary
   identifier          = "${var.project}-${var.environment}-mysql-replica"
   replicate_source_db = aws_db_instance.primary.identifier
   instance_class      = var.instance_class
@@ -80,13 +90,20 @@ resource "aws_db_instance" "replica" {
   vpc_security_group_ids = [var.db_sg_id]
   publicly_accessible    = false
   storage_encrypted      = true
+  deletion_protection    = true
+  copy_tags_to_snapshot  = true
 
   backup_retention_period = 0
 
-  monitoring_interval = 60
-  monitoring_role_arn = aws_iam_role.rds_monitoring.arn
+  enabled_cloudwatch_logs_exports = ["error", "general", "slowquery"]
+  monitoring_interval             = 60
+  monitoring_role_arn             = aws_iam_role.rds_monitoring.arn
 
-  performance_insights_enabled = true
+  performance_insights_enabled          = true
+  performance_insights_retention_period = 7
+  performance_insights_kms_key_id       = var.kms_key_arn
+
+  auto_minor_version_upgrade = true
 
   tags = { Name = "${var.project}-${var.environment}-mysql-replica" }
 }
