@@ -106,6 +106,15 @@ module "ec2" {
   ami_id               = var.ami_id
 }
 
+# KMS key for RDS storage and Performance Insights
+module "kms_rds" {
+  source = "../../modules/kms"
+
+  project     = var.project
+  environment = var.environment
+  purpose     = "rds"
+}
+
 # RDS Module
 module "rds" {
   source = "../../modules/rds"
@@ -122,9 +131,10 @@ module "rds" {
   engine_version     = var.db_engine_version
   multi_az           = var.db_multi_az
   backup_retention   = var.db_backup_retention_days
+  kms_key_arn        = module.kms_rds.key_arn
 }
 
-# KMS key for S3 data (more keys for RDS etc. follow the same pattern)
+# KMS key for S3 data
 module "kms_s3" {
   source = "../../modules/kms"
 

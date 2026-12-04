@@ -28,3 +28,7 @@ variable "backup_retention" {
   type    = number
   default = 7
 }
+variable "kms_key_arn" {
+  type        = string
+  description = "KMS CMK ARN used to encrypt RDS storage and Performance Insights"
+}
