@@ -230,6 +230,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "backup" {
 
 # Terraform State Bucket (bootstrap — created separately)
 resource "aws_s3_bucket" "tf_state" {
+  #checkov:skip=CKV2_AWS_62:Nothing consumes events from the state bucket
+  #checkov:skip=CKV_AWS_144:Cross-region replication comes with the Backup & DR milestone
   bucket        = "${var.project}-terraform-state"
   force_destroy = false
   tags          = { Name = "${var.project}-terraform-state", Purpose = "terraform-state" }
@@ -244,9 +246,18 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "tf_state" {
   bucket = aws_s3_bucket.tf_state.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = var.kms_key_arn
     }
+    # Cuts KMS request costs on frequent state reads and writes.
+    bucket_key_enabled = true
   }
+}
+
+resource "aws_s3_bucket_logging" "tf_state" {
+  bucket        = aws_s3_bucket.tf_state.id
+  target_bucket = aws_s3_bucket.access_logs.id
+  target_prefix = "tf-state/"
 }
 
 resource "aws_s3_bucket_public_access_block" "tf_state" {
@@ -255,6 +266,25 @@ resource "aws_s3_bucket_public_access_block" "tf_state" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "tf_state" {
+  bucket = aws_s3_bucket.tf_state.id
+
+  rule {
+    id     = "tf-state-housekeeping"
+    status = "Enabled"
+    filter { prefix = "" }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+
+    # Keep 90 days of prior state versions for rollback, then expire old snapshots.
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+  }
 }
 
 # DynamoDB for Terraform state locking
@@ -266,6 +296,15 @@ resource "aws_dynamodb_table" "tf_locks" {
   attribute {
     name = "LockID"
     type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = var.kms_key_arn
   }
 
   tags = { Name = "${var.project}-terraform-locks", Purpose = "terraform-state-lock" }
