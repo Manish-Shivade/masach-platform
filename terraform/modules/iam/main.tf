@@ -93,6 +93,11 @@ resource "aws_iam_role" "deploy_role" {
 }
 
 data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
+
+locals {
+  asg_name = var.asg_name != "" ? var.asg_name : "${var.project}-${var.environment}-web-asg"
+}
 
 resource "aws_iam_policy" "deploy_policy" {
   name        = "${var.project}-${var.environment}-deploy-policy"
@@ -102,21 +107,34 @@ resource "aws_iam_policy" "deploy_policy" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid      = "ECRAuthToken"
+        Effect   = "Allow"
+        Action   = ["ecr:GetAuthorizationToken"]
+        Resource = "*"
+      },
+      {
+        Sid    = "ECRRepositoryPush"
         Effect = "Allow"
         Action = [
-          "ecr:GetAuthorizationToken",
           "ecr:BatchCheckLayerAvailability",
           "ecr:PutImage",
           "ecr:InitiateLayerUpload",
           "ecr:UploadLayerPart",
           "ecr:CompleteLayerUpload"
         ]
+        Resource = var.ecr_repository_arn
+      },
+      {
+        Sid      = "ASGDescribeRefresh"
+        Effect   = "Allow"
+        Action   = ["autoscaling:DescribeInstanceRefreshes"]
         Resource = "*"
       },
       {
+        Sid      = "ASGStartRefresh"
         Effect   = "Allow"
-        Action   = ["autoscaling:StartInstanceRefresh", "autoscaling:DescribeInstanceRefreshes"]
-        Resource = "*"
+        Action   = ["autoscaling:StartInstanceRefresh"]
+        Resource = "arn:aws:autoscaling:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:autoScalingGroup:*:autoScalingGroupName/${local.asg_name}"
       }
     ]
   })
