@@ -93,30 +93,50 @@ resource "aws_iam_role" "deploy_role" {
 }
 
 data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
+
+locals {
+  asg_name = var.asg_name != "" ? var.asg_name : "${var.project}-${var.environment}-web-asg"
+}
 
 resource "aws_iam_policy" "deploy_policy" {
   name        = "${var.project}-${var.environment}-deploy-policy"
-  description = "Allow GitHub Actions to deploy to ECS/EC2/ECR"
+  description = "Allow GitHub Actions to push images to ECR and trigger ASG instance refreshes"
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
+        # ecr:GetAuthorizationToken is a registry-level action that does not support resource ARNs.
+        Sid      = "ECRAuthToken"
+        Effect   = "Allow"
+        Action   = ["ecr:GetAuthorizationToken"]
+        Resource = "*"
+      },
+      {
+        Sid    = "ECRRepositoryPush"
         Effect = "Allow"
         Action = [
-          "ecr:GetAuthorizationToken",
           "ecr:BatchCheckLayerAvailability",
           "ecr:PutImage",
           "ecr:InitiateLayerUpload",
           "ecr:UploadLayerPart",
           "ecr:CompleteLayerUpload"
         ]
+        Resource = var.ecr_repository_arn
+      },
+      {
+        # DescribeInstanceRefreshes is a read-only action without resource-level scoping in AWS IAM.
+        Sid      = "ASGDescribeRefresh"
+        Effect   = "Allow"
+        Action   = ["autoscaling:DescribeInstanceRefreshes"]
         Resource = "*"
       },
       {
+        Sid      = "ASGStartRefresh"
         Effect   = "Allow"
-        Action   = ["autoscaling:StartInstanceRefresh", "autoscaling:DescribeInstanceRefreshes"]
-        Resource = "*"
+        Action   = ["autoscaling:StartInstanceRefresh"]
+        Resource = "arn:aws:autoscaling:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:autoScalingGroup:*:autoScalingGroupName/${local.asg_name}"
       }
     ]
   })

@@ -72,8 +72,9 @@ module "security" {
 module "iam" {
   source = "../../modules/iam"
 
-  project     = var.project
-  environment = var.environment
+  project            = var.project
+  environment        = var.environment
+  ecr_repository_arn = module.ecr.repository_arn
 }
 
 # ALB Module
@@ -152,10 +153,20 @@ module "s3" {
   kms_key_arn = module.kms_s3.key_arn
 }
 
+# KMS key for ECR container images
+module "kms_ecr" {
+  source = "../../modules/kms"
+
+  project     = var.project
+  environment = var.environment
+  purpose     = "ecr"
+}
+
 # ECR Module (for container images)
 module "ecr" {
   source = "../../modules/ecr"
 
   project     = var.project
   environment = var.environment
+  kms_key_arn = module.kms_ecr.key_arn
 }
