@@ -23,6 +23,11 @@ output "alb_zone_id" {
   value       = module.alb.alb_zone_id
 }
 
+output "waf_web_acl_arn" {
+  description = "ARN of the WAFv2 Web ACL protecting the ALB"
+  value       = module.waf.web_acl_arn
+}
+
 output "rds_endpoint" {
   description = "RDS instance endpoint"
   value       = module.rds.db_endpoint
