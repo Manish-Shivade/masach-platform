@@ -77,6 +77,15 @@ module "iam" {
   ecr_repository_arn = module.ecr.repository_arn
 }
 
+# WAFv2 Module (protects the ALB)
+module "waf" {
+  source = "../../modules/waf"
+
+  project     = var.project
+  environment = var.environment
+  kms_key_arn = module.kms_logs.key_arn
+}
+
 # ALB Module
 module "alb" {
   source = "../../modules/alb"
@@ -87,6 +96,7 @@ module "alb" {
   public_subnet_ids = module.vpc.public_subnet_ids
   alb_sg_id         = module.security.alb_sg_id
   certificate_arn   = var.acm_certificate_arn
+  waf_acl_arn       = module.waf.web_acl_arn
 }
 
 # EC2 / ASG Module

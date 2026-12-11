@@ -3,6 +3,7 @@
 # ─────────────────────────────────────────────
 
 resource "aws_lb" "main" {
+  #checkov:skip=CKV2_AWS_76:WAFv2 Web ACL with AWSManagedRulesKnownBadInputsRuleSet is attached via aws_wafv2_web_acl_association.alb across modules
   name               = "${var.project}-${var.environment}-alb"
   internal           = false
   load_balancer_type = "application"
@@ -171,7 +172,6 @@ resource "aws_lb_listener" "https" {
 
 # WAF v2 association
 resource "aws_wafv2_web_acl_association" "alb" {
-  count        = var.waf_acl_arn != "" ? 1 : 0
   resource_arn = aws_lb.main.arn
   web_acl_arn  = var.waf_acl_arn
 }

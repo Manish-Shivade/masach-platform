@@ -8,6 +8,6 @@ variable "certificate_arn" {
   default = ""
 }
 variable "waf_acl_arn" {
-  type    = string
-  default = ""
+  description = "ARN of the WAFv2 Web ACL to associate with the ALB"
+  type        = string
 }
