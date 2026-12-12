@@ -141,7 +141,7 @@ resource "aws_vpc_security_group_ingress_rule" "db_mysql_from_web" {
 
 # ElastiCache Security Group — traffic from web servers only (stateful, no egress needed)
 resource "aws_security_group" "cache" {
-  #checkov:skip=CKV2_AWS_5:Reserved for ElastiCache Redis cluster in upcoming data-layer addition
+  #checkov:skip=CKV2_AWS_5:Attached to aws_elasticache_replication_group.main in modules/elasticache via cache_sg_id
   name        = "${var.project}-${var.environment}-cache-sg"
   description = "Security group for ElastiCache Redis"
   vpc_id      = var.vpc_id

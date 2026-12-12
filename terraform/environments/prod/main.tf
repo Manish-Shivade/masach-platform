@@ -145,6 +145,32 @@ module "rds" {
   kms_key_arn        = module.kms_rds.key_arn
 }
 
+# KMS key for ElastiCache Redis
+module "kms_cache" {
+  source = "../../modules/kms"
+
+  project     = var.project
+  environment = var.environment
+  purpose     = "cache"
+}
+
+# ElastiCache Redis Module
+module "elasticache" {
+  source = "../../modules/elasticache"
+
+  project                  = var.project
+  environment              = var.environment
+  private_subnet_ids       = module.vpc.private_subnet_ids
+  cache_sg_id              = module.security.cache_sg_id
+  kms_key_arn              = module.kms_cache.key_arn
+  logs_kms_key_arn         = module.kms_logs.key_arn
+  auth_token               = var.redis_auth_token
+  node_type                = var.redis_node_type
+  engine_version           = var.redis_engine_version
+  num_cache_clusters       = var.redis_num_cache_clusters
+  snapshot_retention_limit = var.redis_snapshot_retention_days
+}
+
 # KMS key for S3 data
 module "kms_s3" {
   source = "../../modules/kms"

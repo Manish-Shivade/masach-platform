@@ -39,6 +39,21 @@ output "rds_port" {
   value       = module.rds.db_port
 }
 
+output "redis_primary_endpoint" {
+  description = "ElastiCache Redis primary endpoint address"
+  value       = module.elasticache.primary_endpoint_address
+}
+
+output "redis_reader_endpoint" {
+  description = "ElastiCache Redis reader endpoint address"
+  value       = module.elasticache.reader_endpoint_address
+}
+
+output "redis_port" {
+  description = "ElastiCache Redis port"
+  value       = module.elasticache.port
+}
+
 output "ecr_repository_url" {
   description = "ECR repository URL"
   value       = module.ecr.repository_url
