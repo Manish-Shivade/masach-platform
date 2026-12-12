@@ -125,6 +125,39 @@ variable "db_backup_retention_days" {
 }
 
 # ─────────────────────────────────────────────
+# Cache (ElastiCache Redis)
+# ─────────────────────────────────────────────
+variable "redis_auth_token" {
+  description = "AUTH token for ElastiCache Redis (required with TLS)"
+  type        = string
+  sensitive   = true
+}
+
+variable "redis_node_type" {
+  description = "ElastiCache Redis node type"
+  type        = string
+  default     = "cache.t3.small"
+}
+
+variable "redis_engine_version" {
+  description = "ElastiCache Redis engine version"
+  type        = string
+  default     = "7.1"
+}
+
+variable "redis_num_cache_clusters" {
+  description = "Number of cache clusters in the Redis replication group"
+  type        = number
+  default     = 2
+}
+
+variable "redis_snapshot_retention_days" {
+  description = "Number of days to retain automated Redis snapshots"
+  type        = number
+  default     = 7
+}
+
+# ─────────────────────────────────────────────
 # SSL
 # ─────────────────────────────────────────────
 variable "acm_certificate_arn" {
