@@ -41,6 +41,50 @@ data "aws_iam_policy_document" "key" {
       }
     }
   }
+
+  # Required when an Auto Scaling group launches EC2 instances with EBS volumes
+  # encrypted by a customer-managed key.
+  dynamic "statement" {
+    for_each = var.allow_autoscaling_service_role ? [1] : []
+
+    content {
+      sid = "AllowAutoScalingServiceRoleUse"
+      actions = [
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+        "kms:DescribeKey",
+      ]
+      resources = ["*"]
+
+      principals {
+        type        = "AWS"
+        identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/autoscaling.amazonaws.com/AWSServiceRoleForAutoScaling"]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.allow_autoscaling_service_role ? [1] : []
+
+    content {
+      sid       = "AllowAutoScalingServiceRoleGrants"
+      actions   = ["kms:CreateGrant"]
+      resources = ["*"]
+
+      principals {
+        type        = "AWS"
+        identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/autoscaling.amazonaws.com/AWSServiceRoleForAutoScaling"]
+      }
+
+      condition {
+        test     = "Bool"
+        variable = "kms:GrantIsForAWSResource"
+        values   = ["true"]
+      }
+    }
+  }
 }
 
 resource "aws_kms_key" "this" {

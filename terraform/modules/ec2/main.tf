@@ -2,10 +2,6 @@
 # EC2 / ASG Module — Auto Scaling with Launch Template
 # ─────────────────────────────────────────────
 
-data "aws_iam_instance_profile" "web" {
-  name = var.instance_profile_arn
-}
-
 resource "aws_launch_template" "web" {
   name_prefix   = "${var.project}-${var.environment}-web-"
   image_id      = var.ami_id
@@ -31,6 +27,7 @@ resource "aws_launch_template" "web" {
       volume_size           = 30
       volume_type           = "gp3"
       encrypted             = true
+      kms_key_id            = var.ebs_kms_key_arn
       delete_on_termination = true
     }
   }
@@ -50,6 +47,14 @@ resource "aws_launch_template" "web" {
 
   tag_specifications {
     resource_type = "instance"
+    tags = {
+      Name        = "${var.project}-${var.environment}-web"
+      Environment = var.environment
+    }
+  }
+
+  tag_specifications {
+    resource_type = "volume"
     tags = {
       Name        = "${var.project}-${var.environment}-web"
       Environment = var.environment

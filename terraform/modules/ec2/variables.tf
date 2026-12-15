@@ -5,6 +5,10 @@ variable "private_subnet_ids" { type = list(string) }
 variable "web_sg_id" { type = string }
 variable "instance_profile_arn" { type = string }
 variable "target_group_arn" { type = string }
+variable "ebs_kms_key_arn" {
+  type        = string
+  description = "KMS CMK ARN used to encrypt EC2 root EBS volumes"
+}
 variable "ami_id" { type = string }
 variable "instance_type" {
   type    = string

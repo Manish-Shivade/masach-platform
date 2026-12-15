@@ -99,6 +99,16 @@ module "alb" {
   waf_acl_arn       = module.waf.web_acl_arn
 }
 
+# KMS key for EC2 root EBS volumes
+module "kms_ebs" {
+  source = "../../modules/kms"
+
+  project                        = var.project
+  environment                    = var.environment
+  purpose                        = "ebs"
+  allow_autoscaling_service_role = true
+}
+
 # EC2 / ASG Module
 module "ec2" {
   source = "../../modules/ec2"
@@ -110,6 +120,7 @@ module "ec2" {
   web_sg_id            = module.security.web_sg_id
   instance_profile_arn = module.iam.instance_profile_arn
   target_group_arn     = module.alb.target_group_arn
+  ebs_kms_key_arn      = module.kms_ebs.key_arn
   instance_type        = var.instance_type
   min_size             = var.asg_min_size
   max_size             = var.asg_max_size
