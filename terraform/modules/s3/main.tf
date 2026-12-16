@@ -228,22 +228,25 @@ resource "aws_s3_bucket_lifecycle_configuration" "backup" {
   }
 }
 
-# Terraform State Bucket (bootstrap — created separately)
+# Terraform State Bucket (bootstrap — created once in the primary environment)
 resource "aws_s3_bucket" "tf_state" {
   #checkov:skip=CKV2_AWS_62:Nothing consumes events from the state bucket
   #checkov:skip=CKV_AWS_144:Cross-region replication comes with the Backup & DR milestone
+  count         = var.create_tf_backend ? 1 : 0
   bucket        = "${var.project}-terraform-state"
   force_destroy = false
   tags          = { Name = "${var.project}-terraform-state", Purpose = "terraform-state" }
 }
 
 resource "aws_s3_bucket_versioning" "tf_state" {
-  bucket = aws_s3_bucket.tf_state.id
+  count  = var.create_tf_backend ? 1 : 0
+  bucket = aws_s3_bucket.tf_state[0].id
   versioning_configuration { status = "Enabled" }
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "tf_state" {
-  bucket = aws_s3_bucket.tf_state.id
+  count  = var.create_tf_backend ? 1 : 0
+  bucket = aws_s3_bucket.tf_state[0].id
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm     = "aws:kms"
@@ -255,13 +258,15 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "tf_state" {
 }
 
 resource "aws_s3_bucket_logging" "tf_state" {
-  bucket        = aws_s3_bucket.tf_state.id
+  count         = var.create_tf_backend ? 1 : 0
+  bucket        = aws_s3_bucket.tf_state[0].id
   target_bucket = aws_s3_bucket.access_logs.id
   target_prefix = "tf-state/"
 }
 
 resource "aws_s3_bucket_public_access_block" "tf_state" {
-  bucket                  = aws_s3_bucket.tf_state.id
+  count                   = var.create_tf_backend ? 1 : 0
+  bucket                  = aws_s3_bucket.tf_state[0].id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -269,7 +274,8 @@ resource "aws_s3_bucket_public_access_block" "tf_state" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "tf_state" {
-  bucket = aws_s3_bucket.tf_state.id
+  count  = var.create_tf_backend ? 1 : 0
+  bucket = aws_s3_bucket.tf_state[0].id
 
   rule {
     id     = "tf-state-housekeeping"
@@ -289,6 +295,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "tf_state" {
 
 # DynamoDB for Terraform state locking
 resource "aws_dynamodb_table" "tf_locks" {
+  count        = var.create_tf_backend ? 1 : 0
   name         = "${var.project}-terraform-locks"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "LockID"
