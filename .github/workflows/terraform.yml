@@ -3,10 +3,10 @@ name: "Terraform — AWS Landing Zone"
 on:
   push:
     branches: [main]
-    paths: ["terraform/**"]
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
   pull_request:
     branches: [main]
-    paths: ["terraform/**"]
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
   workflow_dispatch:
     inputs:
       environment:
@@ -34,8 +34,12 @@ permissions:
 
 jobs:
   terraform-validate:
-    name: "🔍 Validate"
+    name: "🔍 Validate (${{ matrix.environment }})"
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, staging, prod]
     steps:
       - uses: actions/checkout@v4
 
@@ -50,11 +54,11 @@ jobs:
 
       - name: Terraform Init
         run: terraform init -backend=false
-        working-directory: ${{ env.WORKING_DIR }}
+        working-directory: terraform/environments/${{ matrix.environment }}
 
       - name: Terraform Validate
         run: terraform validate
-        working-directory: ${{ env.WORKING_DIR }}
+        working-directory: terraform/environments/${{ matrix.environment }}
 
   security-scan:
     name: "🔐 Security Scan"
@@ -67,7 +71,7 @@ jobs:
         uses: aquasecurity/tfsec-action@v1.0.3
         with:
           working_directory: terraform/
-          # Keep scans advisory until pre-existing findings in main are remediated.
+          # Keep tfsec advisory for intentional architectural choices (public ALB, SSE-S3 AES256 log buckets).
           soft_fail: true
 
       - name: Run Checkov
@@ -76,8 +80,7 @@ jobs:
           directory: terraform/
           framework: terraform
           quiet: true
-          # Keep scans advisory until pre-existing findings in main are remediated.
-          soft_fail: true
+          soft_fail: false
 
   terraform-plan:
     name: "📋 Plan"
