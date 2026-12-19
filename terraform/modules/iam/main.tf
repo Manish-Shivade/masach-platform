@@ -57,6 +57,23 @@ resource "aws_iam_policy" "s3_assets" {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
         Resource = "arn:aws:ssm:*:*:parameter/${var.project}/${var.environment}/*"
+      },
+      {
+        # Scoped via kms:ViaService so EC2 can only use the assets CMK through S3.
+        # Omit kms:EncryptionContext:aws:s3:arn because bucket_key_enabled sends the bucket ARN instead of object ARNs.
+        Sid    = "S3AssetsKMS"
+        Effect = "Allow"
+        Action = [
+          "kms:Decrypt",
+          "kms:GenerateDataKey",
+          "kms:DescribeKey"
+        ]
+        Resource = var.s3_kms_key_arn
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "s3.${data.aws_region.current.name}.amazonaws.com"
+          }
+        }
       }
     ]
   })
@@ -65,6 +82,38 @@ resource "aws_iam_policy" "s3_assets" {
 resource "aws_iam_role_policy_attachment" "s3_assets" {
   role       = aws_iam_role.ec2_instance_role.name
   policy_arn = aws_iam_policy.s3_assets.arn
+}
+
+# Allow EC2 to decrypt container image layers from the CMK-encrypted ECR repository.
+# AmazonEC2ContainerRegistryReadOnly does not include customer-managed KMS permissions.
+resource "aws_iam_policy" "ecr_kms_pull" {
+  name        = "${var.project}-${var.environment}-ecr-kms-pull-policy"
+  description = "Allow EC2 to decrypt images from the CMK-encrypted ECR repository"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "ECRPullKMS"
+        Effect = "Allow"
+        Action = [
+          "kms:Decrypt",
+          "kms:DescribeKey"
+        ]
+        Resource = var.ecr_kms_key_arn
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "ecr.${data.aws_region.current.name}.amazonaws.com"
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ecr_kms_pull" {
+  role       = aws_iam_role.ec2_instance_role.name
+  policy_arn = aws_iam_policy.ecr_kms_pull.arn
 }
 
 # Instance Profile
@@ -124,6 +173,23 @@ resource "aws_iam_policy" "deploy_policy" {
           "ecr:CompleteLayerUpload"
         ]
         Resource = var.ecr_repository_arn
+      },
+      {
+        # Pushing layers to a CMK-encrypted ECR repository requires KMS access via ECR.
+        Sid    = "ECRRepositoryKMS"
+        Effect = "Allow"
+        Action = [
+          "kms:Encrypt",
+          "kms:Decrypt",
+          "kms:GenerateDataKey",
+          "kms:DescribeKey"
+        ]
+        Resource = var.ecr_kms_key_arn
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "ecr.${data.aws_region.current.name}.amazonaws.com"
+          }
+        }
       },
       {
         # DescribeInstanceRefreshes is a read-only action without resource-level scoping in AWS IAM.
