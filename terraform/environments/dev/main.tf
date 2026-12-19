@@ -75,6 +75,8 @@ module "iam" {
   project            = var.project
   environment        = var.environment
   ecr_repository_arn = module.ecr.repository_arn
+  s3_kms_key_arn     = module.kms_s3.key_arn
+  ecr_kms_key_arn    = module.kms_ecr.key_arn
 }
 
 # WAFv2 Module (protects the ALB)
