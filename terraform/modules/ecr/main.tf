@@ -23,10 +23,10 @@ resource "aws_ecr_lifecycle_policy" "app" {
     rules = [
       {
         rulePriority = 1
-        description  = "Keep last 10 production images"
+        description  = "Keep last 10 ${var.environment} images"
         selection = {
           tagStatus     = "tagged"
-          tagPrefixList = ["prod-"]
+          tagPrefixList = ["${var.environment}-"]
           countType     = "imageCountMoreThan"
           countNumber   = 10
         }

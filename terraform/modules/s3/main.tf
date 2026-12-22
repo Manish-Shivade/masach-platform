@@ -61,6 +61,31 @@ resource "aws_s3_bucket_lifecycle_configuration" "assets" {
   }
 }
 
+data "aws_iam_policy_document" "assets" {
+  statement {
+    sid       = "DenyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [aws_s3_bucket.assets.arn, "${aws_s3_bucket.assets.arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "assets" {
+  bucket = aws_s3_bucket.assets.id
+  policy = data.aws_iam_policy_document.assets.json
+}
+
 # Access logs for the buckets above. S3 log delivery can't write to a
 # KMS-encrypted bucket, so this one uses SSE-S3 on purpose.
 resource "aws_s3_bucket" "access_logs" {
@@ -228,6 +253,31 @@ resource "aws_s3_bucket_lifecycle_configuration" "backup" {
   }
 }
 
+data "aws_iam_policy_document" "backup" {
+  statement {
+    sid       = "DenyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [aws_s3_bucket.backup.arn, "${aws_s3_bucket.backup.arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "backup" {
+  bucket = aws_s3_bucket.backup.id
+  policy = data.aws_iam_policy_document.backup.json
+}
+
 # Terraform State Bucket (bootstrap — created once in the primary environment)
 resource "aws_s3_bucket" "tf_state" {
   #checkov:skip=CKV2_AWS_62:Nothing consumes events from the state bucket
@@ -291,6 +341,34 @@ resource "aws_s3_bucket_lifecycle_configuration" "tf_state" {
       noncurrent_days = 90
     }
   }
+}
+
+data "aws_iam_policy_document" "tf_state" {
+  count = var.create_tf_backend ? 1 : 0
+
+  statement {
+    sid       = "DenyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [aws_s3_bucket.tf_state[0].arn, "${aws_s3_bucket.tf_state[0].arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "tf_state" {
+  count  = var.create_tf_backend ? 1 : 0
+  bucket = aws_s3_bucket.tf_state[0].id
+  policy = data.aws_iam_policy_document.tf_state[0].json
 }
 
 # DynamoDB for Terraform state locking

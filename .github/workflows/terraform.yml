@@ -114,6 +114,7 @@ jobs:
           terraform plan \
             -var="db_username=${{ secrets.DB_USERNAME }}" \
             -var="db_password=${{ secrets.DB_PASSWORD }}" \
+            -var="redis_auth_token=${{ secrets.REDIS_AUTH_TOKEN }}" \
             -out=tfplan \
             -detailed-exitcode
         working-directory: ${{ env.WORKING_DIR }}
