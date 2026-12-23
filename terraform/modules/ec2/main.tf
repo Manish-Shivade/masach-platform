@@ -41,7 +41,7 @@ resource "aws_launch_template" "web" {
     systemctl start amazon-ssm-agent
     /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
       -a fetch-config -m ec2 -s \
-      -c ssm:/masach/${var.environment}/cloudwatch-agent-config
+      -c ssm:/${var.project}/${var.environment}/cloudwatch-agent-config
   EOF
   )
 

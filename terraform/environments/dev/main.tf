@@ -72,11 +72,12 @@ module "security" {
 module "iam" {
   source = "../../modules/iam"
 
-  project            = var.project
-  environment        = var.environment
-  ecr_repository_arn = module.ecr.repository_arn
-  s3_kms_key_arn     = module.kms_s3.key_arn
-  ecr_kms_key_arn    = module.kms_ecr.key_arn
+  project                = var.project
+  environment            = var.environment
+  ecr_repository_arn     = module.ecr.repository_arn
+  s3_kms_key_arn         = module.kms_s3.key_arn
+  ecr_kms_key_arn        = module.kms_ecr.key_arn
+  monitoring_kms_key_arn = module.kms_monitoring.key_arn
 }
 
 # WAFv2 Module (protects the ALB)
@@ -219,4 +220,30 @@ module "ecr" {
   project     = var.project
   environment = var.environment
   kms_key_arn = module.kms_ecr.key_arn
+}
+
+# KMS key for SNS alarm notifications and SSM CloudWatch Agent config
+module "kms_monitoring" {
+  source = "../../modules/kms"
+
+  project            = var.project
+  environment        = var.environment
+  purpose            = "monitoring"
+  service_principals = ["cloudwatch.amazonaws.com", "sns.amazonaws.com"]
+}
+
+# Monitoring Module (CloudWatch Agent config, log group, SNS topic, baseline alarms)
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  project                    = var.project
+  environment                = var.environment
+  monitoring_kms_key_arn     = module.kms_monitoring.key_arn
+  logs_kms_key_arn           = module.kms_logs.key_arn
+  alb_arn_suffix             = module.alb.alb_arn_suffix
+  target_group_arn_suffix    = module.alb.target_group_arn_suffix
+  asg_name                   = module.ec2.asg_name
+  rds_instance_identifier    = module.rds.primary_identifier
+  redis_replication_group_id = module.elasticache.replication_group_id
+  alarm_email                = var.alarm_email
 }

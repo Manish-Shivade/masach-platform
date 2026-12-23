@@ -165,3 +165,12 @@ variable "acm_certificate_arn" {
   type        = string
   default     = ""
 }
+
+# ─────────────────────────────────────────────
+# Monitoring
+# ─────────────────────────────────────────────
+variable "alarm_email" {
+  description = "Optional email address to subscribe to CloudWatch alarm notifications"
+  type        = string
+  default     = ""
+}

@@ -16,6 +16,11 @@ variable "ecr_kms_key_arn" {
   description = "ARN of the KMS CMK encrypting the ECR repository"
 }
 
+variable "monitoring_kms_key_arn" {
+  type        = string
+  description = "ARN of the KMS CMK encrypting the CloudWatch Agent SSM parameter"
+}
+
 variable "asg_name" {
   type        = string
   description = "Optional Auto Scaling Group name for instance refresh permissions"

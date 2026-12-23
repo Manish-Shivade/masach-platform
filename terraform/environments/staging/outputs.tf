@@ -78,3 +78,13 @@ output "instance_profile_name" {
   description = "EC2 instance profile name"
   value       = module.iam.instance_profile_name
 }
+
+output "alarm_topic_arn" {
+  description = "SNS topic ARN for CloudWatch alarms"
+  value       = module.monitoring.alarm_topic_arn
+}
+
+output "cloudwatch_agent_config_parameter" {
+  description = "SSM parameter storing the CloudWatch Agent configuration"
+  value       = module.monitoring.cloudwatch_agent_config_parameter_name
+}
