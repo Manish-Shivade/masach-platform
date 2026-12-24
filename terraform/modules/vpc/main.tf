@@ -128,6 +128,27 @@ resource "aws_route_table_association" "private" {
   route_table_id = aws_route_table.private[count.index].id
 }
 
+# ─── S3 Gateway Endpoint ─────────────────────
+# Route S3 traffic (assets, backups, ECR image layers, and AL2023 package repos)
+# over the AWS private network instead of NAT Gateways. Gateway endpoints carry
+# no hourly cost and reduce NAT data-processing charges.
+#
+# Leave the default endpoint policy in place because EC2 instances must also read
+# from AWS-owned S3 buckets for AL2023 packages and ECR layers; access to project
+# buckets remains constrained by IAM policies and bucket policies.
+data "aws_region" "current" {}
+
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.${data.aws_region.current.name}.s3"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = aws_route_table.private[*].id
+
+  tags = {
+    Name = "${var.project}-${var.environment}-s3-endpoint"
+  }
+}
+
 # ─── Network ACLs ───────────────────────────
 resource "aws_network_acl" "public" {
   #checkov:skip=CKV_AWS_231:Ephemeral return port range (1024-65535) is required by stateless NACLs; RDP (3389) is explicitly denied above
