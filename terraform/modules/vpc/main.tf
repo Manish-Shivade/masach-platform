@@ -151,7 +151,7 @@ resource "aws_vpc_endpoint" "s3" {
 
 # ─── Network ACLs ───────────────────────────
 resource "aws_network_acl" "public" {
-  #checkov:skip=CKV_AWS_231:Ephemeral return port range (1024-65535) is required by stateless NACLs; RDP (3389) is explicitly denied above
+  #checkov:skip=CKV_AWS_231:Ephemeral return port range (1024-65535) is required by stateless NACLs; RDP (3389) and SSH (22) are explicitly denied before allow rules
   vpc_id     = aws_vpc.main.id
   subnet_ids = aws_subnet.public[*].id
 
@@ -162,6 +162,16 @@ resource "aws_network_acl" "public" {
     cidr_block = "0.0.0.0/0"
     from_port  = 3389
     to_port    = 3389
+  }
+
+  # Block inbound SSH as defense-in-depth; instance access uses SSM Session Manager.
+  ingress {
+    rule_no    = 60
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 22
+    to_port    = 22
   }
 
   ingress {
@@ -191,6 +201,25 @@ resource "aws_network_acl" "public" {
     to_port    = 65535
   }
 
+  # Block outbound RDP and SSH as defense-in-depth; return traffic uses ephemeral ports (1024-65535).
+  egress {
+    rule_no    = 50
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 3389
+    to_port    = 3389
+  }
+
+  egress {
+    rule_no    = 60
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 22
+    to_port    = 22
+  }
+
   egress {
     rule_no    = 100
     protocol   = "-1"
@@ -206,7 +235,7 @@ resource "aws_network_acl" "public" {
 }
 
 resource "aws_network_acl" "private" {
-  #checkov:skip=CKV_AWS_231:Ephemeral return port range (1024-65535) is required by stateless NACLs; RDP (3389) is explicitly denied above
+  #checkov:skip=CKV_AWS_231:Ephemeral return port range (1024-65535) is required by stateless NACLs; RDP (3389) and SSH (22) are explicitly denied before allow rules
   vpc_id     = aws_vpc.main.id
   subnet_ids = aws_subnet.private[*].id
 
@@ -217,6 +246,16 @@ resource "aws_network_acl" "private" {
     cidr_block = "0.0.0.0/0"
     from_port  = 3389
     to_port    = 3389
+  }
+
+  # Block inbound SSH (including intra-VPC traffic before rule 100); instance access uses SSM Session Manager.
+  ingress {
+    rule_no    = 60
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 22
+    to_port    = 22
   }
 
   ingress {
@@ -235,6 +274,25 @@ resource "aws_network_acl" "private" {
     cidr_block = "0.0.0.0/0"
     from_port  = 1024
     to_port    = 65535
+  }
+
+  # Block outbound RDP and SSH as defense-in-depth; instance access uses HTTPS (443) via SSM Session Manager.
+  egress {
+    rule_no    = 50
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 3389
+    to_port    = 3389
+  }
+
+  egress {
+    rule_no    = 60
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 22
+    to_port    = 22
   }
 
   egress {
