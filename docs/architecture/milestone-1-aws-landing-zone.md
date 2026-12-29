@@ -77,7 +77,7 @@ This document describes the AWS infrastructure architecture for the Masach Platf
 - EBS volumes: Encrypted
 
 ### Access Control
-- No SSH ingress from internet or within VPC (blocked at security group and NACL layers; SSM Session Manager only)
+- No SSH or RDP ingress or egress across public and private subnets (SSH blocked at security group layer; both inbound and outbound TCP 22 and 3389 denied at NACL layer; SSM Session Manager only)
 - IMDSv2 enforced on all EC2 instances
 - Least-privilege IAM roles
 

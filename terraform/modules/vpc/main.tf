@@ -201,6 +201,25 @@ resource "aws_network_acl" "public" {
     to_port    = 65535
   }
 
+  # Block outbound RDP and SSH as defense-in-depth; return traffic uses ephemeral ports (1024-65535).
+  egress {
+    rule_no    = 50
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 3389
+    to_port    = 3389
+  }
+
+  egress {
+    rule_no    = 60
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 22
+    to_port    = 22
+  }
+
   egress {
     rule_no    = 100
     protocol   = "-1"
@@ -255,6 +274,25 @@ resource "aws_network_acl" "private" {
     cidr_block = "0.0.0.0/0"
     from_port  = 1024
     to_port    = 65535
+  }
+
+  # Block outbound RDP and SSH as defense-in-depth; instance access uses HTTPS (443) via SSM Session Manager.
+  egress {
+    rule_no    = 50
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 3389
+    to_port    = 3389
+  }
+
+  egress {
+    rule_no    = 60
+    protocol   = "tcp"
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 22
+    to_port    = 22
   }
 
   egress {
