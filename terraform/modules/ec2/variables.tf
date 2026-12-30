@@ -9,6 +9,15 @@ variable "ebs_kms_key_arn" {
   type        = string
   description = "KMS CMK ARN used to encrypt EC2 root EBS volumes"
 }
+variable "cloudwatch_agent_config_parameter" {
+  type        = string
+  description = "SSM parameter name storing the CloudWatch Agent configuration fetched during boot"
+
+  validation {
+    condition     = startswith(var.cloudwatch_agent_config_parameter, "/")
+    error_message = "cloudwatch_agent_config_parameter must be a full SSM parameter path starting with '/'."
+  }
+}
 variable "ami_id" { type = string }
 variable "instance_type" {
   type    = string

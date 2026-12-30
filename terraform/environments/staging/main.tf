@@ -115,19 +115,20 @@ module "kms_ebs" {
 module "ec2" {
   source = "../../modules/ec2"
 
-  project              = var.project
-  environment          = var.environment
-  vpc_id               = module.vpc.vpc_id
-  private_subnet_ids   = module.vpc.private_subnet_ids
-  web_sg_id            = module.security.web_sg_id
-  instance_profile_arn = module.iam.instance_profile_arn
-  target_group_arn     = module.alb.target_group_arn
-  ebs_kms_key_arn      = module.kms_ebs.key_arn
-  instance_type        = var.instance_type
-  min_size             = var.asg_min_size
-  max_size             = var.asg_max_size
-  desired_capacity     = var.asg_desired_capacity
-  ami_id               = var.ami_id
+  project                           = var.project
+  environment                       = var.environment
+  vpc_id                            = module.vpc.vpc_id
+  private_subnet_ids                = module.vpc.private_subnet_ids
+  web_sg_id                         = module.security.web_sg_id
+  instance_profile_arn              = module.iam.instance_profile_arn
+  target_group_arn                  = module.alb.target_group_arn
+  ebs_kms_key_arn                   = module.kms_ebs.key_arn
+  cloudwatch_agent_config_parameter = module.monitoring.cloudwatch_agent_config_parameter_name
+  instance_type                     = var.instance_type
+  min_size                          = var.asg_min_size
+  max_size                          = var.asg_max_size
+  desired_capacity                  = var.asg_desired_capacity
+  ami_id                            = var.ami_id
 }
 
 # KMS key for RDS storage and Performance Insights
@@ -235,13 +236,15 @@ module "kms_monitoring" {
 module "monitoring" {
   source = "../../modules/monitoring"
 
-  project                    = var.project
-  environment                = var.environment
-  monitoring_kms_key_arn     = module.kms_monitoring.key_arn
-  logs_kms_key_arn           = module.kms_logs.key_arn
-  alb_arn_suffix             = module.alb.alb_arn_suffix
-  target_group_arn_suffix    = module.alb.target_group_arn_suffix
-  asg_name                   = module.ec2.asg_name
+  project                 = var.project
+  environment             = var.environment
+  monitoring_kms_key_arn  = module.kms_monitoring.key_arn
+  logs_kms_key_arn        = module.kms_logs.key_arn
+  alb_arn_suffix          = module.alb.alb_arn_suffix
+  target_group_arn_suffix = module.alb.target_group_arn_suffix
+  # Compute the ASG name locally (same pattern as modules/iam) so monitoring creates
+  # the CloudWatch Agent SSM parameter and log group before EC2 launches instances.
+  asg_name                   = "${var.project}-${var.environment}-web-asg"
   rds_instance_identifier    = module.rds.primary_identifier
   redis_replication_group_id = module.elasticache.replication_group_id
   alarm_email                = var.alarm_email
