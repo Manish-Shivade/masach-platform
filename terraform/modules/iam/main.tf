@@ -148,9 +148,21 @@ resource "aws_iam_role_policy_attachment" "ssm_kms_decrypt" {
 }
 
 # Instance Profile
+# Ensure all EC2 role policies are attached before the instance profile ARN is
+# exposed to module.ec2; otherwise greenfield instances can run user_data
+# before ssm:GetParameter, CloudWatch, or monitoring KMS decrypt access exists.
 resource "aws_iam_instance_profile" "web" {
   name = "${var.project}-${var.environment}-ec2-profile"
   role = aws_iam_role.ec2_instance_role.name
+
+  depends_on = [
+    aws_iam_role_policy_attachment.ssm,
+    aws_iam_role_policy_attachment.cloudwatch,
+    aws_iam_role_policy_attachment.ecr_read,
+    aws_iam_role_policy_attachment.s3_assets,
+    aws_iam_role_policy_attachment.ecr_kms_pull,
+    aws_iam_role_policy_attachment.ssm_kms_decrypt,
+  ]
 }
 
 # CI/CD Deploy Role (used by GitHub Actions)

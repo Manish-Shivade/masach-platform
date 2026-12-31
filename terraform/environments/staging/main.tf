@@ -129,6 +129,13 @@ module "ec2" {
   max_size                          = var.asg_max_size
   desired_capacity                  = var.asg_desired_capacity
   ami_id                            = var.ami_id
+
+  # Wait for NAT gateways, private route tables, S3 endpoint, and SG egress
+  # rules before launching instances; referencing subnet/SG IDs alone does not.
+  depends_on = [
+    module.vpc,
+    module.security,
+  ]
 }
 
 # KMS key for RDS storage and Performance Insights
